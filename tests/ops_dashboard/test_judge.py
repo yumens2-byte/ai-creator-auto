@@ -121,3 +121,27 @@ def test_failed_run_id(now):
     assert failed_run_id(row, runs, Override()) == 7
     ok_runs = [run(ts("2026-11-02T00:05:00"))]
     assert failed_run_id(judge(now, ok_runs), ok_runs, Override()) is None
+
+
+# --- DN2026_0133 D3-1: yml 파싱 실패 경로도 계수 event 만으로 실행 결과를 판정한다 ---
+def _judge_yml_error(now, runs, override=None):
+    ov = override or Override()
+    row = judge_workflow(repo="o/r", workflow=wf(), crons=[], runs=runs, now=now,
+                         grace_min=GRACE, override=ov, yml_error=True)
+    return row, ov
+
+
+def test_yml_error_counts_only_count_events(now):  # TS-FIX-01
+    runs = [run(ts("2026-11-02T02:00:00"), "failure", event="push", rid=2),  # 최신, 다른 event
+            run(ts("2026-11-02T00:05:00"), "success", rid=1)]
+    row, ov = _judge_yml_error(now, runs)
+    assert (row.level, row.codes) == (YELLOW, ["YML_PARSE_FAILED"])
+    assert failed_run_id(row, runs, ov) is None
+
+
+def test_yml_error_schedule_failed(now):  # TS-FIX-02
+    runs = [run(ts("2026-11-02T02:00:00"), "success", event="push", rid=2),
+            run(ts("2026-11-02T00:05:00"), "failure", rid=1)]
+    row, ov = _judge_yml_error(now, runs)
+    assert (row.level, row.codes) == (RED, ["YML_PARSE_FAILED", "RUN_FAILED"])
+    assert failed_run_id(row, runs, ov) == 1

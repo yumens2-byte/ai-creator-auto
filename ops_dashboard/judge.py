@@ -120,7 +120,9 @@ def judge_workflow(
     if row.state != "active":
         return _finish(row, ["DISABLED"])
     if yml_error:  # 실행 결과 판정은 계속해 최고 레벨을 쓴다(R6-N3)
-        done = sorted((r for r in runs if r.get("status") == "completed"),
+        # DN2026_0133: 정상 경로·failed_run_id 와 같이 계수 event 만 본다
+        done = sorted((r for r in runs if r.get("status") == "completed"
+                       and r.get("event") in override.count_events),
                       key=lambda r: r.get("created_at") or "", reverse=True)
         codes = ["YML_PARSE_FAILED"]
         if done and done[0].get("conclusion") in FAILED:
