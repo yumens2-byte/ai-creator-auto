@@ -1,12 +1,12 @@
+# 레거시 발행 워크플로 — 잠금 (DN2026_0133, 2026-12-03)
+# 상태: disabled_manually(마지막 실행 2026-05-01). 재활성 즉시 예약 발행되지 않도록 schedule 을 제거했다.
+# 재가동하려면 별도 DN 으로 결정한 뒤 아래 cron 을 on.schedule 에 되돌린다(STD-SCHED-01).
+#   "30 21 * * 1-5"  월~금 UTC 21:30 (KST 06:30+1) Postmarket
+#   "30 8 * * 1-5"   월~금 UTC 08:30 (KST 17:30)   Premarket
+# 수동 입력은 셸에 직접 넣지 않고 env 로 전달한다(STD-SCHED-08).
 name: Investment OS — SNS 자동 발행
 
-on:
-  schedule:
-    # Postmarket: KST 06:30 = UTC 21:30 (전날)
-    - cron: "30 21 * * 1-5"   # 월~금 UTC 21:30 (KST 06:30+1)
-    # Premarket: KST 17:30 = UTC 08:30
-    - cron: "30 8 * * 1-5"    # 월~금 UTC 08:30 (KST 17:30)
-
+"on":
   # 수동 실행 버튼 (GitHub Actions 페이지에서 직접 실행 가능)
   workflow_dispatch:
     inputs:
@@ -27,6 +27,9 @@ on:
         description: "지정학 Signal 수동값 (기본 50)"
         required: false
         default: "50"
+
+permissions:
+  contents: read
 
 jobs:
   run-investment-os:
@@ -66,11 +69,23 @@ jobs:
           X_ACCESS_TOKEN:          ${{ secrets.X_ACCESS_TOKEN }}
           X_ACCESS_TOKEN_SECRET:   ${{ secrets.X_ACCESS_TOKEN_SECRET }}
           FRED_API_KEY:            ${{ secrets.FRED_API_KEY }}
+          # 입력값은 env 로만 전달한다(STD-SCHED-08, DN2026_0133)
+          INPUT_SESSION:           ${{ github.event.inputs.session || steps.detect_session.outputs.session }}
+          INPUT_DRY_RUN:           ${{ github.event.inputs.dry_run }}
+          INPUT_GEO_OVERRIDE:      ${{ github.event.inputs.geopolitical_override || '50' }}
         run: |
-          # 수동 실행 시 입력값 우선, 스케줄 실행 시 자동 감지값 사용
-          SESSION="${{ github.event.inputs.session || steps.detect_session.outputs.session }}"
-          DRY_RUN="${{ github.event.inputs.dry_run }}"
-          GEO_OVERRIDE="${{ github.event.inputs.geopolitical_override || '50' }}"
+          # 수동 실행 시 입력값 우선, 입력이 없으면 자동 감지값 사용
+          SESSION="$INPUT_SESSION"
+          DRY_RUN="$INPUT_DRY_RUN"
+          GEO_OVERRIDE="$INPUT_GEO_OVERRIDE"
+
+          case "$SESSION" in
+            premarket|postmarket|crisis) ;;
+            *) echo "::error::session 값이 올바르지 않습니다"; exit 1 ;;
+          esac
+          if ! printf '%s' "$GEO_OVERRIDE" | grep -Eq '^[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::geopolitical_override 는 숫자만 허용합니다"; exit 1
+          fi
 
           ARGS="--session $SESSION"
           if [ "$DRY_RUN" = "true" ]; then
