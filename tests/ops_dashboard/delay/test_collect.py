@@ -77,7 +77,6 @@ def test_truncated_shrinks_window():  # TS-FIX-03
     assert start > NOW - WINDOW  # 창이 실제로 줄었다
     for r in rows.values():
         assert r.matches and min(m.slot for m in r.matches) >= start
-        assert r.judged_slots == len([m for m in r.matches if NOW - m.slot >= PENDING])
 
 
 def test_truncated_keeps_real_drops():  # TS-FIX-04

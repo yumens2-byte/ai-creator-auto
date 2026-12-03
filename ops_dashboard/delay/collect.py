@@ -39,6 +39,7 @@ def collect_repo(gh: GitHubClient, repo: str, *, now: datetime, pending: timedel
     slot_start = since - PRE_WINDOW
     if truncated:
         # DN2026_0133: 받은 실행 중 가장 오래된 시각 이전은 판정할 수 없다 → 창을 그 뒤로 당긴다
+        # 전제: 실행 목록 API 가 최신순이라 상한에서 잘리는 쪽은 가장 오래된 구간이다
         created = [c for c in (parse_ts(r.get("created_at")) for r in runs) if c]
         if created:
             slot_start = max(slot_start, min(created))
